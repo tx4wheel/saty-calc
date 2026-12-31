@@ -1,6 +1,6 @@
 export async function handler(event) {
   const symbol = event.queryStringParameters?.symbol || "^GSPC";
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`;
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5y`;
 
   try {
     const res = await fetch(url, {
