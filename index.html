@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Saty -1 ATR & 0.8× Kelly Calculator (Live YF)</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #131a26;
+    --card2: #192233;
+    --border: #263349;
+    --text: #e6edf7;
+    --muted: #8ea0b8;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 14px 12px 48px;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 700; letter-spacing: -0.2px; }
+  .sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+
+  .row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .col { flex: 1; min-width: 0; }
+
+  .seg {
+    display: flex; background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px; gap: 3px;
+  }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: var(--muted);
+    padding: 9px 6px; border-radius: 7px; font-weight: 700; font-size: 13px; cursor: pointer;
+  }
+  .seg button.active { background: var(--blue); color: #fff; }
+  .seg button.active-green { background: var(--green); color: #052e20; }
+  .seg button.active-yellow { background: var(--yellow); color: #2d1b00; }
+  .seg button.active-red { background: var(--red); color: #fff; }
+
+  .sync-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; margin-bottom: 10px;
+  }
+  .btn {
+    border: 0; border-radius: 8px; padding: 9px 12px; font-weight: 700;
+    font-size: 13px; cursor: pointer; background: var(--blue); color: #fff;
+  }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btn-ghost { background: var(--card2); border: 1px solid var(--border); color: var(--text); }
+  .sync-status { font-size: 11px; color: var(--muted); text-align: right; line-height: 1.3; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--muted); font-weight: 700; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  input[type="number"] {
+    width: 100%; background: var(--card2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 10px 10px;
+    font-size: 15px; font-weight: 600; outline: none;
+  }
+  input[type="number"]:focus { border-color: var(--blue); }
+
+  .hero {
+    background: linear-gradient(160deg, #162238 0%, #101724 100%);
+    border: 1px solid #2b3f61; border-radius: 14px; padding: 14px; margin-bottom: 10px;
+  }
+  .hero-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .hero-num { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+  .hero-unit { font-size: 14px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+  .badge {
+    font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .b-green { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+  .b-yellow { background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+  .b-red { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+  }
+  .stat {
+    background: rgba(11,15,23,0.55); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 8px;
+  }
+  .stat .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .stat .v { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+  .bar-bg {
+    height: 8px; background: #0b0f17; border-radius: 999px; overflow: hidden;
+    margin-top: 10px; border: 1px solid var(--border);
+  }
+  .bar-fill { height: 100%; background: var(--green); transition: width 0.15s ease; }
+
+  .warn {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 11px;
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); color: #fcd34d;
+    display: none;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--card2); }
+  tbody tr.hl { background: rgba(59,130,246,0.18); }
+
+  details summary { cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 600; }
+  details[open] summary { margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Saty -1 ATR &amp; 0.8× Kelly</h1>
+  <div class="sub">SPX ($10w / 5-pt) &amp; NDX ($25w / 25-pt) &middot; Netlify Function Yahoo Sync</div>
+
+  <div class="row">
+    <div class="seg col" id="tickerSeg">
+      <button type="button" data-ticker="SPX" class="active">SPX ($10w)</button>
+      <button type="button" data-ticker="NDX">NDX ($25w)</button>
+    </div>
+  </div>
+
+  <div class="sync-bar">
+    <button type="button" class="btn" id="syncBtn" onclick="syncYahoo()">Sync Yahoo Finance</button>
+    <div class="sync-status" id="syncStatus">Not synced yet.<br>Using saved/default anchors.</div>
+  </div>
+
+  <div class="hero">
+    <div class="hero-top">
+      <div>
+        <span class="hero-num" id="outContracts">0</span>
+        <span class="hero-unit">contracts</span>
+      </div>
+      <span class="badge b-green" id="outStateBadge">GREEN</span>
+    </div>
+    <div style="font-size:13px; color:var(--muted); margin-top:4px;">
+      Target Spread: <strong style="color:var(--text);" id="outSpread">—</strong>
+      &middot; BP Used: <strong style="color:var(--text);" id="outBP">$0</strong>
+    </div>
+    <div class="bar-bg"><div class="bar-fill" id="bpBar" style="width:0%"></div></div>
+    <div class="stats-grid">
+      <div class="stat"><div class="k">Kelly BP %</div><div class="v" id="outKellyPct">0.0%</div></div>
+      <div class="stat"><div class="k">Net RoR</div><div class="v" id="outRoR">0.00%</div></div>
+      <div class="stat"><div class="k">Net Credit</div><div class="v" id="outNetCred">$0.00</div></div>
+      <div class="stat"><div class="k">14-ATR</div><div class="v" id="outATR">—</div></div>
+      <div class="stat"><div class="k">Saty -1 ATR</div><div class="v" id="outSaty">—</div></div>
+      <div class="stat"><div class="k">VIX Live</div><div class="v" id="outVIX">—</div></div>
+    </div>
+    <div class="warn" id="warnBox"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Trade &amp; Account Inputs</span>
+      <span id="widthNote" style="color:var(--blue);">$10 wide ($1,000 BP/ct)</span>
+    </div>
+    <div class="row">
+      <div class="col">
+        <label>Account NLV ($)</label>
+        <input type="number" id="inNLV" step="500" inputmode="decimal" />
+      </div>
+      <div class="col">
+        <label>Quoted Credit ($/sh)</label>
+        <input type="number" id="inPremium" step="0.05" inputmode="decimal" />
+      </div>
+    </div>
+    <label>Circuit Breaker State Override</label>
+    <div class="seg" id="stateSeg">
+      <button type="button" data-state="GREEN" class="active-green">GREEN</button>
+      <button type="button" data-state="YELLOW">YELLOW (½)</button>
+      <button type="button" data-state="RED">RED (0%)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Weekly Saty -1 ATR Anchors</span>
+      <button type="button" class="btn-ghost" style="padding:4px 8px; border-radius:6px; font-size:11px; cursor:pointer;" onclick="rollWeek()">Lock / Roll Week</button>
+    </div>
+    <div class="row">
+      <div class="col">
+        <label>Prior Wk Close</label>
+        <input type="number" id="inPrevClose" step="0.01" inputmode="decimal" />
+      </div>
+      <div class="col">
+        <label>Prior 14-ATR</label>
+        <input type="number" id="inPrevATR" step="0.01" inputmode="decimal" />
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:0;">
+      <div class="col">
+        <label>Curr Wk High</label>
+        <input type="number" id="inWkHigh" step="0.01" inputmode="decimal" />
+      </div>
+      <div class="col">
+        <label>Curr Wk Low</label>
+        <input type="number" id="inWkLow" step="0.01" inputmode="decimal" />
+      </div>
+      <div class="col">
+        <label>Spot / Close</label>
+        <input type="number" id="inSpot" step="0.01" inputmode="decimal" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Kelly Parameters &amp; Fees</summary>
+      <div class="row">
+        <div class="col">
+          <label>Win Rate W (%)</label>
+          <input type="number" id="inWinRate" step="0.01" inputmode="decimal" />
+        </div>
+        <div class="col">
+          <label>Kelly Mult (×)</label>
+          <input type="number" id="inKellyMult" step="0.05" inputmode="decimal" />
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <div class="col">
+          <label>Max GREEN BP (%)</label>
+          <input type="number" id="inMaxBP" step="0.5" inputmode="decimal" />
+        </div>
+        <div class="col">
+          <label>Fee ($/sh)</label>
+          <input type="number" id="inFee" step="0.01" inputmode="decimal" />
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Quick Credit Lookup (Tap Row to Fill)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Credit</th><th>RoR</th><th>Kelly %</th><th>Contracts</th>
+        </tr>
+      </thead>
+      <tbody id="lookupBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "saty_kelly_yf_v2";
+
+const DEFAULTS = {
+  ticker: "SPX",
+  state: "GREEN",
+  nlv: 97500,
+  winRate: 94.18,
+  kellyMult: 0.80,
+  maxBP: 33.3,
+  fee: 0.03,
+  vix: null,
+  lastSync: null,
+  SPX: {
+    prevClose: 7430.93, prevATR: 243.79,
+    wkHigh: 7422.55, wkLow: 7343.81, spot: 7345.80,
+    premium: 0.90, width: 10, step: 5
+  },
+  NDX: {
+    prevClose: 28003.51, prevATR: 1391.48,
+    wkHigh: 27949.28, wkLow: 27583.02, spot: 27611.48,
+    premium: 2.35, width: 25, step: 25
+  }
+};
+
+let S = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return JSON.parse(JSON.stringify(DEFAULTS));
+    const parsed = JSON.parse(raw);
+    return {
+      ...JSON.parse(JSON.stringify(DEFAULTS)),
+      ...parsed,
+      SPX: { ...DEFAULTS.SPX, ...(parsed.SPX || {}) },
+      NDX: { ...DEFAULTS.NDX, ...(parsed.NDX || {}) }
+    };
+  } catch {
+    return JSON.parse(JSON.stringify(DEFAULTS));
+  }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch {}
+}
+
+function el(id) { return document.getElementById(id); }
+
+function populateInputs() {
+  const t = S[S.ticker];
+  el("inNLV").value = S.nlv;
+  el("inPremium").value = t.premium;
+  el("inPrevClose").value = t.prevClose;
+  el("inPrevATR").value = t.prevATR;
+  el("inWkHigh").value = t.wkHigh;
+  el("inWkLow").value = t.wkLow;
+  el("inSpot").value = t.spot;
+  el("inWinRate").value = S.winRate;
+  el("inKellyMult").value = S.kellyMult;
+  el("inMaxBP").value = S.maxBP;
+  el("inFee").value = S.fee;
+
+  document.querySelectorAll("#tickerSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.ticker === S.ticker);
+  });
+  document.querySelectorAll("#stateSeg button").forEach(b => {
+    b.className = "";
+    if (b.dataset.state === S.state) {
+      b.className = S.state === "GREEN" ? "active-green" : S.state === "YELLOW" ? "active-yellow" : "active-red";
+    }
+  });
+  el("widthNote").textContent = `$${t.width} wide ($${(t.width * 100).toLocaleString()} BP/ct)`;
+  if (S.lastSync) {
+    el("syncStatus").innerHTML = `Last sync:<br>${S.lastSync}`;
+  }
+}
+
+function readInputs() {
+  const t = S[S.ticker];
+  S.nlv = parseFloat(el("inNLV").value) || 0;
+  t.premium = parseFloat(el("inPremium").value) || 0;
+  t.prevClose = parseFloat(el("inPrevClose").value) || 0;
+  t.prevATR = parseFloat(el("inPrevATR").value) || 0;
+  t.wkHigh = parseFloat(el("inWkHigh").value) || 0;
+  t.wkLow = parseFloat(el("inWkLow").value) || 0;
+  t.spot = parseFloat(el("inSpot").value) || 0;
+  S.winRate = parseFloat(el("inWinRate").value) || 94.18;
+  S.kellyMult = parseFloat(el("inKellyMult").value) || 0.80;
+  S.maxBP = parseFloat(el("inMaxBP").value) || 33.3;
+  S.fee = parseFloat(el("inFee").value) || 0;
+  saveState();
+}
+
+function calcKellyPct(grossCred, width) {
+  const netCred = Math.max(0, grossCred - S.fee);
+  if (netCred <= 0 || netCred >= width) return { netCred, ror: 0, pct: 0 };
+  const r = netCred / (width - netCred);
+  const W = S.winRate / 100;
+  const fullK = W - ((1 - W) * (1 - r)) / r;
+  let pct = Math.max(0, S.kellyMult * fullK * 100);
+  pct = Math.min(S.maxBP, pct);
+  if (S.state === "YELLOW") pct *= 0.5;
+  if (S.state === "RED") pct = 0;
+  return { netCred, ror: r * 100, pct };
+}
+
+function recalc() {
+  const t = S[S.ticker];
+  const highUsed = Math.max(t.wkHigh, t.spot);
+  const lowUsed = Math.min(t.wkLow, t.spot);
+  const tr = Math.max(highUsed - lowUsed, Math.abs(highUsed - t.prevClose), Math.abs(lowUsed - t.prevClose));
+  const atr14 = (t.prevATR * 13 + tr) / 14;
+  const satyM1 = t.spot - atr14;
+
+  const shortStrike = Math.floor(satyM1 / t.step) * t.step;
+  const longStrike = shortStrike - t.width;
+
+  const { netCred, ror, pct } = calcKellyPct(t.premium, t.width);
+  const bpPerCt = t.width * 100;
+  const cts = Math.min(300, Math.floor((S.nlv * (pct / 100)) / bpPerCt));
+  const bpUsed = cts * bpPerCt;
+  const actualPct = S.nlv > 0 ? (bpUsed / S.nlv) * 100 : 0;
+
+  el("outContracts").textContent = cts;
+  el("outSpread").textContent = `${shortStrike} / ${longStrike}`;
+  el("outBP").textContent = `$${bpUsed.toLocaleString()}`;
+  el("outKellyPct").textContent = `${pct.toFixed(1)}%`;
+  el("outRoR").textContent = `${ror.toFixed(2)}%`;
+  el("outNetCred").textContent = `$${netCred.toFixed(2)}`;
+  el("outATR").textContent = atr14.toFixed(2);
+  el("outSaty").textContent = satyM1.toFixed(2);
+  el("outVIX").textContent = S.vix != null ? S.vix.toFixed(2) : "—";
+
+  const badge = el("outStateBadge");
+  badge.textContent = S.state;
+  badge.className = "badge " + (S.state === "GREEN" ? "b-green" : S.state === "YELLOW" ? "b-yellow" : "b-red");
+
+  const bar = el("bpBar");
+  bar.style.width = `${Math.min(100, (actualPct / Math.max(1, S.maxBP)) * 100)}%`;
+  bar.style.background = S.state === "GREEN" ? "var(--green)" : S.state === "YELLOW" ? "var(--yellow)" : "var(--red)";
+
+  const warns = [];
+  if (S.vix != null && S.vix > 35) warns.push(`VIX is ${S.vix.toFixed(2)} (> 35.0) — hard RED lockout rule triggered.`);
+  if (S.nlv < 125000 && actualPct > 28) warns.push(`Pre-Portfolio Margin (< $125k NLV) & BP used is ${actualPct.toFixed(1)}% (> 28%).`);
+  const wb = el("warnBox");
+  if (warns.length) { wb.style.display = "block"; wb.innerHTML = warns.join("<br>"); }
+  else { wb.style.display = "none"; }
+
+  renderLookup(t.width, bpPerCt, t.premium);
+}
+
+function renderLookup(width, bpPerCt, currPrem) {
+  const step = width === 10 ? 0.05 : 0.15;
+  const start = width === 10 ? 0.60 : 1.50;
+  const rows = [];
+  for (let i = 0; i < 9; i++) {
+    const c = +(start + i * step).toFixed(2);
+    const { ror, pct } = calcKellyPct(c, width);
+    const cts = Math.min(300, Math.floor((S.nlv * (pct / 100)) / bpPerCt));
+    const hl = Math.abs(c - currPrem) < step / 2 ? "hl" : "";
+    rows.push(`<tr class="${hl}" onclick="setPrem(${c})">
+      <td>$${c.toFixed(2)}</td>
+      <td>${ror.toFixed(2)}%</td>
+      <td>${pct.toFixed(1)}%</td>
+      <td><strong>${cts}</strong></td>
+    </tr>`);
+  }
+  el("lookupBody").innerHTML = rows.join("");
+}
+
+function setPrem(val) {
+  S[S.ticker].premium = val;
+  el("inPremium").value = val;
+  saveState();
+  recalc();
+}
+
+function rollWeek() {
+  const t = S[S.ticker];
+  const highUsed = Math.max(t.wkHigh, t.spot);
+  const lowUsed = Math.min(t.wkLow, t.spot);
+  const tr = Math.max(highUsed - lowUsed, Math.abs(highUsed - t.prevClose), Math.abs(lowUsed - t.prevClose));
+  const atr14 = (t.prevATR * 13 + tr) / 14;
+  t.prevClose = +t.spot.toFixed(2);
+  t.prevATR = +atr14.toFixed(2);
+  t.wkHigh = t.prevClose;
+  t.wkLow = t.prevClose;
+  saveState();
+  populateInputs();
+  recalc();
+}
+
+async function fetchYFChart(symbol) {
+  const res = await fetch(`/.netlify/functions/yf?symbol=${encodeURIComponent(symbol)}`, {
+    cache: "no-store"
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  if (!json?.chart?.result?.[0]) throw new Error("No chart data returned");
+  return json.chart.result[0];
+}
+
+function parseWeeklyATR(result) {
+  const ts = result.timestamp || [];
+  const q = result.indicators?.quote?.[0] || {};
+  const bars = [];
+  for (let i = 0; i < ts.length; i++) {
+    const h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
+    if (h != null && l != null && c != null) bars.push({ h, l, c });
+  }
+  if (bars.length < 16) throw new Error("Not enough weekly bars");
+
+  const trs = [bars[0].h - bars[0].l];
+  for (let i = 1; i < bars.length; i++) {
+    const pc = bars[i - 1].c;
+    trs.push(Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - pc), Math.abs(bars[i].l - pc)));
+  }
+  let atr = trs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
+  for (let i = 14; i < bars.length - 1; i++) {
+    atr = (atr * 13 + trs[i]) / 14;
+  }
+  const prevBar = bars[bars.length - 2];
+  const currBar = bars[bars.length - 1];
+  const liveSpot = result.meta?.regularMarketPrice ?? currBar.c;
+
+  return {
+    prevClose: +prevBar.c.toFixed(2),
+    prevATR: +atr.toFixed(2),
+    wkHigh: +Math.max(currBar.h, liveSpot).toFixed(2),
+    wkLow: +Math.min(currBar.l, liveSpot).toFixed(2),
+    spot: +liveSpot.toFixed(2)
+  };
+}
+
+async function syncYahoo() {
+  const btn = el("syncBtn");
+  const status = el("syncStatus");
+  btn.disabled = true;
+  btn.textContent = "Syncing...";
+  status.textContent = "Fetching ^GSPC, ^NDX, ^VIX...";
+  try {
+    const [spxRes, ndxRes, vixRes] = await Promise.all([
+      fetchYFChart("^GSPC"),
+      fetchYFChart("^NDX"),
+      fetchYFChart("^VIX")
+    ]);
+    const spx = parseWeeklyATR(spxRes);
+    const ndx = parseWeeklyATR(ndxRes);
+    const vixPrice = vixRes.meta?.regularMarketPrice ?? vixRes.indicators?.quote?.[0]?.close?.slice(-1)?.[0];
+
+    Object.assign(S.SPX, spx);
+    Object.assign(S.NDX, ndx);
+    if (vixPrice != null) S.vix = +vixPrice.toFixed(2);
+    S.lastSync = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+    saveState();
+    populateInputs();
+    recalc();
+    status.innerHTML = `<span style="color:var(--green);">Synced @ ${S.lastSync}</span>`;
+  } catch (err) {
+    status.innerHTML = `<span style="color:var(--red);">Sync failed</span><br>${err.message}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sync Yahoo Finance";
+  }
+}
+
+document.querySelectorAll("#tickerSeg button").forEach(b => {
+  b.addEventListener("click", () => {
+    S.ticker = b.dataset.ticker;
+    saveState();
+    populateInputs();
+    recalc();
+  });
+});
+
+document.querySelectorAll("#stateSeg button").forEach(b => {
+  b.addEventListener("click", () => {
+    S.state = b.dataset.state;
+    saveState();
+    populateInputs();
+    recalc();
+  });
+});
+
+document.querySelectorAll("input").forEach(inp => {
+  inp.addEventListener("input", () => { readInputs(); recalc(); });
+});
+
+populateInputs();
+recalc();
+</script>
+</body>
+</html>
