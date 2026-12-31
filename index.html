@@ -462,31 +462,58 @@ async function fetchYFChart(symbol) {
 function parseWeeklyATR(result) {
   const ts = result.timestamp || [];
   const q = result.indicators?.quote?.[0] || {};
-  const bars = [];
+  const tzOffset = (result.meta?.gmtoffset ?? -18000) * 1000;
+
+  // Group valid daily bars by exact Monday-Sunday week key (YYYY-MM-DD of that week's Monday)
+  const weekMap = new Map();
   for (let i = 0; i < ts.length; i++) {
     const h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
-    if (h != null && l != null && c != null) bars.push({ h, l, c });
-  }
-  if (bars.length < 16) throw new Error("Not enough weekly bars");
+    if (h == null || l == null || c == null) continue;
 
-  const trs = [bars[0].h - bars[0].l];
-  for (let i = 1; i < bars.length; i++) {
-    const pc = bars[i - 1].c;
-    trs.push(Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - pc), Math.abs(bars[i].l - pc)));
+    const d = new Date(ts[i] * 1000 + tzOffset);
+    const day = d.getUTCDay(); // 0=Sun, 1=Mon ... 6=Sat
+    const diffToMon = (day === 0 ? -6 : 1 - day);
+    const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diffToMon));
+    const key = mon.toISOString().slice(0, 10);
+
+    if (!weekMap.has(key)) {
+      weekMap.set(key, { h, l, c });
+    } else {
+      const w = weekMap.get(key);
+      w.h = Math.max(w.h, h);
+      w.l = Math.min(w.l, l);
+      w.c = c; // daily bars are chronological, so last one is week's latest close
+    }
+  }
+
+  const weeks = Array.from(weekMap.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([, w]) => w);
+
+  if (weeks.length < 16) throw new Error("Not enough weekly history");
+
+  // Wilder's 14-period ATR through the PRIOR completed week
+  const trs = [weeks[0].h - weeks[0].l];
+  for (let i = 1; i < weeks.length; i++) {
+    const pc = weeks[i - 1].c;
+    trs.push(Math.max(weeks[i].h - weeks[i].l, Math.abs(weeks[i].h - pc), Math.abs(weeks[i].l - pc)));
   }
   let atr = trs.slice(0, 14).reduce((a, b) => a + b, 0) / 14;
-  for (let i = 14; i < bars.length - 1; i++) {
+  for (let i = 14; i < weeks.length - 1; i++) {
     atr = (atr * 13 + trs[i]) / 14;
   }
-  const prevBar = bars[bars.length - 2];
-  const currBar = bars[bars.length - 1];
+
+  const prevBar = weeks[weeks.length - 2];
+  const currBar = weeks[weeks.length - 1];
   const liveSpot = result.meta?.regularMarketPrice ?? currBar.c;
+  const liveDayHigh = result.meta?.regularMarketDayHigh ?? currBar.h;
+  const liveDayLow = result.meta?.regularMarketDayLow ?? currBar.l;
 
   return {
     prevClose: +prevBar.c.toFixed(2),
     prevATR: +atr.toFixed(2),
-    wkHigh: +Math.max(currBar.h, liveSpot).toFixed(2),
-    wkLow: +Math.min(currBar.l, liveSpot).toFixed(2),
+    wkHigh: +Math.max(currBar.h, liveDayHigh, liveSpot).toFixed(2),
+    wkLow: +Math.min(currBar.l, liveDayLow, liveSpot).toFixed(2),
     spot: +liveSpot.toFixed(2)
   };
 }
